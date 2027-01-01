@@ -232,31 +232,27 @@ function doManualSearch() {
 
 function cleanQuery(raw) {
   if (!raw) return '';
-  const lines = raw.split(/[\n\r]+/);
+  // 1. まずデータ全体から「緯度,経度」を最優先で探す
+  const coord = raw.match(/(-?\d+\.\d+\s*,\s*-?\d+\.\d+)/);
+  if (coord) return coord[1].replace(/\s+/g, '');
 
-  // 1. まず「緯度,経度」（例: 35.666753,139.748262）を最優先で探す
-  for (let line of lines) {
-    const coord = line.match(/(-?\d+\.\d+\s*,\s*-?\d+\.\d+)/);
-    if (coord) return coord[1].replace(/\s+/g, '');
-  }
-
-  // 2. GoogleマップのUIボタンや案内文だけを除外して有効な候補を集める
-  const ignoreWords = ['現在の地図', 'ここで検索', 'ナビ開始', '経路', '保存', '共有', '閉じる', '戻る', '詳細', '概要', 'クチコミ', '写真', 'スポット', '探索', '自宅', '職場', 'ルート'];
+  // 2. スペースで1行に繋がった「[ID]: 値」の塊を1項目ずつ分解する
+  const parts = raw.split(/(?=\[[^\]]+\]:)/);
+  const ignoreWords = ['現在の地図', 'ここで検索', 'ナビ開始', '経路', '保存', '共有', '閉じる', '戻る', '詳細', '概要', 'クチコミ', '写真', 'スポット', '探索', '自宅', '職場', 'ルート', '方向', 'コンパス'];
   let candidates = [];
 
-  for (let line of lines) {
-    let val = line.replace(/^\[[^\]]+\]:\s*/, '').replace(/^〒\d{3}-\d{4}\s*/, '').trim();
+  for (let part of parts) {
+    let val = part.replace(/^\[[^\]]+\]:\s*/, '').replace(/^〒\d{3}-\d{4}\s*/, '').trim();
     if (!val || val.length < 2) continue;
-    if (/^\d+\s*(分|時間|km|m)$/.test(val)) continue; // 所要時間や距離を除外
+    if (/^\d+\s*(分|時間|km|m)$/.test(val)) continue;
     if (ignoreWords.some(w => val.includes(w))) continue;
     candidates.push(val);
   }
 
-  // 候補の中に都道府県や市区町村を含む住所があればそれを最優先
+  // 都道府県または市区町村を含む本物の住所を優先
   const addr = candidates.find(v => /(東京都|北海道|(?:京都|大阪)府|.{2,3}県|[市区町村])/.test(v));
   if (addr) return addr;
 
-  // なければ最初の有効な施設名・駅名を返す
   return candidates[0] || '';
 }
 
