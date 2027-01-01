@@ -127,14 +127,15 @@
 </div>
 
 <script>
-// Leaflet CSSとJSを完全なURLで確実に読み込む
+const cdnBase = ['https://', 'unpkg', '.com/', 'leaflet@1.9.4/dist/'].join('');
+
 const leafletCss = document.createElement('link');
 leafletCss.rel = 'stylesheet';
-leafletCss.href = 'https://' + 'https://unpkg.com';
+leafletCss.href = cdnBase + 'leaflet.css';
 document.head.appendChild(leafletCss);
 
 const leafletScript = document.createElement('script');
-leafletScript.src = 'https://' + 'https://unpkg.com';
+leafletScript.src = cdnBase + 'leaflet.js';
 leafletScript.onload = initApp;
 document.head.appendChild(leafletScript);
 
@@ -145,7 +146,7 @@ let autoFollow = true;
 
 function initApp() {
   map = L.map('map', { zoomControl: false }).setView([35.6895, 139.6917], 15);
-  const tileUrl = 'https://' + 'cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png';
+  const tileUrl = ['https://', 'cyberjapandata.gsi.go.jp', '/xyz/pale/{z}/{x}/{y}.png'].join('');
   L.tileLayer(tileUrl, {
     attribution: '国土地理院',
     maxZoom: 18
@@ -179,7 +180,6 @@ function initApp() {
     document.getElementById('follow-btn').classList.remove('active');
   });
 
-  // URLパラメータ（?dest=...）から自動読み込み
   const params = new URLSearchParams(location.search);
   const initDest = cleanQuery(params.get('dest'));
   if (initDest) {
@@ -187,7 +187,6 @@ function initApp() {
     searchAddress(initDest);
   }
 
-  // GPSリアルタイム監視
   if ('geolocation' in navigator) {
     navigator.geolocation.watchPosition(pos => {
       curLat = pos.coords.latitude;
@@ -245,7 +244,7 @@ async function searchAddress(query) {
   }
 
   document.getElementById('dest-label').textContent = '🔍 検索中: ' + query;
-  const gsiUrl = 'https://' + 'msearch.gsi.go.jp/address-search/AddressSearch?q=';
+  const gsiUrl = ['https://', 'msearch.gsi.go.jp', '/address-search/AddressSearch?q='].join('');
 
   try {
     let res = await fetch(gsiUrl + encodeURIComponent(query));
@@ -261,7 +260,7 @@ async function searchAddress(query) {
   } catch (e) {}
 
   try {
-    const osmUrl = 'https://' + 'nominatim.openstreetmap.org/search?format=json&q=';
+    const osmUrl = ['https://', 'nominatim.openstreetmap.org', '/search?format=json&q='].join('');
     const res = await fetch(osmUrl + encodeURIComponent(query));
     const data = await res.json();
     if (data && data.length > 0) {
