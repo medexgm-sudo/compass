@@ -53,7 +53,6 @@
     color: #666;
     margin-top: 2px;
   }
-  /* 手動検索パネル（上部テキストタップで開閉） */
   #manual-panel {
     display: none;
     position: fixed;
@@ -114,17 +113,13 @@ let smoothHeading = 0;
 let gpsHeading = null;
 let speedKmh = 0;
 
-// MacroDroidの余計な画面データを自動で削る関数
 function cleanQuery(raw) {
   if (!raw) return '';
-  // 1. '[' や改行より後ろの画面IDデータをカット
   let cleaned = raw.split(/[\[\n\r]/)[0].trim();
-  // 2. 郵便番号をカット
   cleaned = cleaned.replace(/^〒\d{3}-\d{4}\s*/, '');
   return cleaned;
 }
 
-// URLパラメータ取得
 const params = new URLSearchParams(location.search);
 const initDest = cleanQuery(params.get('dest'));
 if (initDest) {
@@ -132,7 +127,6 @@ if (initDest) {
   searchAddress(initDest);
 }
 
-// スリープ防止
 async function keepAwake() {
   try { if ('wakeLock' in navigator) await navigator.wakeLock.request('screen'); } catch (e) {}
 }
@@ -148,17 +142,16 @@ function manualSearch() {
   if (val) { searchAddress(val); togglePanel(); }
 }
 
-// 国土地理院APIで住所→緯度経度（正しいURLに修正＋スペース後ろの建物名対策）
 async function searchAddress(query) {
+  const apiUrl = 'https://msearch.gsi.go.jp/address-search/AddressSearch?q=';
   document.getElementById('dest-name').textContent = '検索中: ' + query;
   try {
-    let res = await fetch('https://gsi.go.jp' + encodeURIComponent(query));
+    let res = await fetch(apiUrl + encodeURIComponent(query));
     let data = await res.json();
 
-    // 建物名付きで見つからない場合、スペースより前の住所だけで再検索
     if ((!data || data.length === 0) && query.includes(' ')) {
       const addrOnly = query.split(/\s+/)[0];
-      res = await fetch('https://gsi.go.jp' + encodeURIComponent(addrOnly));
+      res = await fetch(apiUrl + encodeURIComponent(addrOnly));
       data = await res.json();
     }
 
@@ -171,11 +164,10 @@ async function searchAddress(query) {
       document.getElementById('dest-name').textContent = '見つかりません: ' + query;
     }
   } catch (e) {
-    document.getElementById('dest-name').textContent = '通信エラー';
+    document.getElementById('dest-name').textContent = '通信エラー: ' + e.message;
   }
 }
 
-// GPS監視
 if ('geolocation' in navigator) {
   navigator.geolocation.watchPosition(pos => {
     curLat = pos.coords.latitude;
@@ -190,7 +182,6 @@ if ('geolocation' in navigator) {
   }, { enableHighAccuracy: true, maximumAge: 1000 });
 }
 
-// 磁気コンパス監視（Android Chrome向け絶対方位優先）
 function handleOrientation(e) {
   let heading = null;
   if (e.webkitCompassHeading !== undefined) {
@@ -207,7 +198,6 @@ function handleOrientation(e) {
 window.addEventListener('deviceorientationabsolute', handleOrientation, true);
 window.addEventListener('deviceorientation', handleOrientation, true);
 
-// 2点間の距離(m)と方位角(度)計算
 function calcBearingAndDist(lat1, lon1, lat2, lon2) {
   const R = 6371000;
   const rad = Math.PI / 180;
@@ -226,11 +216,9 @@ function updateDisplay() {
   if (curLat === null || targetLat === null) return;
   const { dist, brng } = calcBearingAndDist(curLat, curLon, targetLat, targetLon);
 
-  // 距離表示
   document.getElementById('distance').textContent =
     dist >= 1000 ? (dist / 1000).toFixed(1) + ' km' : Math.round(dist) + ' m';
 
-  // 時速5km以上かつGPS方位ありならGPS優先、それ以外は磁気コンパス
   let activeHeading = smoothHeading;
   if (speedKmh >= 5 && gpsHeading !== null) {
     activeHeading = gpsHeading;
