@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Destination Compass</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background-color: #111;
+    color: #fff;
+    font-family: sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100vh;
+    overflow: hidden;
+    text-align: center;
+    padding: 8px;
+  }
+  #dest-name {
+    font-size: 13px;
+    color: #aaa;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 95vw;
+    margin-bottom: 4px;
+  }
+  #arrow-box {
+    width: 110px;
+    height: 110px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 4px 0;
+  }
+  #arrow {
+    width: 90px;
+    height: 90px;
+    transition: transform 0.15s ease-out;
+  }
+  #distance {
+    font-size: 26px;
+    font-weight: bold;
+    color: #00ffcc;
+    letter-spacing: 0.5px;
+  }
+  #status {
+    font-size: 11px;
+    color: #888;
+    margin-top: 4px;
+  }
+  #sensor-btn {
+    margin-top: 8px;
+    padding: 6px 12px;
+    font-size: 12px;
+    background: #007bff;
+    color: #fff;
+    border: none;
+    border-radius: 4px;
+    display: none;
+  }
+</style>
+</head>
+<body>
+
+  <div id="dest-name">目的地を取得中...</div>
+  <div id="arrow-box">
+    <svg id="arrow" viewBox="0 0 100 100">
+      <polygon points="50,5 85,90 50,70 15,90" fill="#ff3b30" stroke="#ffffff" stroke-width="3"/>
+    </svg>
+  </div>
+  <div id="distance">--- m</div>
+  <div id="status">GPS待機中</div>
+  <button id="sensor-btn" onclick="requestCompass()">コンパス有効化</button>
+
+<script>
+  let destLat = null;
+  let destLon = null;
+  let currentLat = null;
+  let currentLon = null;
+  let deviceHeading = 0;
+  let gpsHeading = null;
+  let gpsSpeed = 0;
+
+  const params = new URLSearchParams(window.location.search);
+  const destQuery = params.get('dest');
+
+  async function geocodeDestination(query) {
+    if (!query) {
+      document.getElementById('dest-name').textContent = '目的地未指定 (?dest=)';
+      return;
+    }
+    document.getElementById('dest-name').textContent = query;
+    try {
+      const host = "msearch.gsi.go.jp";
+      const path = "/address-search/AddressSearch?q=";
+      const apiUrl = "https://" + host + path + encodeURIComponent(query);
+      const res = await fetch(apiUrl);
+      const data = await res.json();
+      if (data && data.length > 0) {
+        destLon = data[0].geometry.coordinates[0];
+        destLat = data[0].geometry.coordinates[1];
+        updateUI();
+      } else {
+        document.getElementById('status').textContent = '場所が見つかりません';
+      }
+    } catch (e) {
+      document.getElementById('status').textContent = '通信エラー';
+    }
+  }
+
+  function calcDistanceAndBearing(lat1, lon1, lat2, lon2) {
+    const R = 6371000;
+    const rad = Math.PI / 180;
+    const dLat = (lat2 - lat1) * rad;
+    const dLon = (lon2 - lon1) * rad;
+    const a = Math.sin(dLat / 2) ** 2 +
+              Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(dLon / 2) ** 2;
+    const distance = R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+
+    const y = Math.sin(dLon) * Math.cos(lat2 * rad);
+    const x = Math.cos(lat1 * rad) * Math.sin(lat2 * rad) -
+              Math.sin(lat1 * rad) * Math.cos(lat2 * rad) * Math.cos(dLon);
+    const bearing = (Math.atan2(y, x) / rad + 360) % 360;
+
+    return { distance, bearing };
+  }
+
+  function updateUI() {
+    if (currentLat === null || destLat === null) return;
+
+    const { distance, bearing } = calcDistanceAndBearing(currentLat, currentLon, destLat, destLon);
+
+    const distEl = document.getElementById('distance');
+    if (distance >= 1000) {
+      distEl.textContent = (distance / 1000).toFixed(2) + ' km';
+    } else {
+      distEl.textContent = Math.round(distance) + ' m';
+    }
+
+    let myHeading = deviceHeading;
+    let modeText = '磁気コンパス';
+    if (gpsSpeed !== null && gpsSpeed > 1.4 && gpsHeading !== null && !isNaN(gpsHeading)) {
+      myHeading = gpsHeading;
+      modeText = 'GPS進行方向';
+    }
+
+    const relativeAngle = (bearing - myHeading + 360) % 360;
+    document.getElementById('arrow').style.transform = `rotate(${relativeAngle}deg)`;
+    document.getElementById('status').textContent = `${modeText} (${Math.round(relativeAngle)}°)`;
+  }
+
+  if ('geolocation' in navigator) {
+    navigator.geolocation.watchPosition(
+      (pos) => {
+        currentLat = pos.coords.latitude;
+        currentLon = pos.coords.longitude;
+        gpsHeading = pos.coords.heading;
+        gpsSpeed = pos.coords.speed;
+        updateUI();
+      },
+      (err) => {
+        document.getElementById('status').textContent = 'GPS許可が必要です';
+      },
+      { enableHighAccuracy: true, maximumAge: 1000, timeout: 10000 }
+    );
+  }
+
+  function handleOrientation(e) {
+    if (e.webkitCompassHeading) {
+      deviceHeading = e.webkitCompassHeading;
+    } else if (e.alpha !== null) {
+      deviceHeading = (360 - e.alpha) % 360;
+    }
+    updateUI();
+  }
+
+  function requestCompass() {
+    if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+      DeviceOrientationEvent.requestPermission().then(res => {
+        if (res === 'granted') {
+          window.addEventListener('deviceorientation', handleOrientation, true);
+          document.getElementById('sensor-btn').style.display = 'none';
+        }
+      });
+    }
+  }
+
+  if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+    document.getElementById('sensor-btn').style.display = 'inline-block';
+  } else {
+    window.addEventListener('deviceorientationabsolute', handleOrientation, true);
+    window.addEventListener('deviceorientation', handleOrientation, true);
+  }
+
+  geocodeDestination(destQuery);
+</script>
+</body>
+</html>
