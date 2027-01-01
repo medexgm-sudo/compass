@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Mini Compass</title>
+<title>Mini Compass v3</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
@@ -96,7 +96,7 @@
 </div>
 
 <div id="distance">--- m</div>
-<div id="mode-badge">センサー待機中</div>
+<div id="mode-badge">センサー待機中 (v3)</div>
 
 <div id="manual-panel">
   <input type="text" id="addr-input" placeholder="住所を入力">
@@ -143,28 +143,41 @@ function manualSearch() {
 }
 
 async function searchAddress(query) {
-  const apiUrl = 'https://msearch.gsi.go.jp/address-search/AddressSearch?q=';
   document.getElementById('dest-name').textContent = '検索中: ' + query;
+  const gsiUrl = 'https://gsi.go.jp';
+  
+  // 1. まず国土地理院APIを試す
   try {
-    let res = await fetch(apiUrl + encodeURIComponent(query));
+    let res = await fetch(gsiUrl + encodeURIComponent(query));
     let data = await res.json();
-
     if ((!data || data.length === 0) && query.includes(' ')) {
-      const addrOnly = query.split(/\s+/)[0];
-      res = await fetch(apiUrl + encodeURIComponent(addrOnly));
+      res = await fetch(gsiUrl + encodeURIComponent(query.split(/\s+/)[0]));
       data = await res.json();
     }
-
     if (data && data.length > 0) {
       targetLon = data[0].geometry.coordinates[0];
       targetLat = data[0].geometry.coordinates[1];
       document.getElementById('dest-name').textContent = data[0].properties.title || query;
       updateDisplay();
-    } else {
-      document.getElementById('dest-name').textContent = '見つかりません: ' + query;
+      return;
     }
+  } catch (e) {}
+
+  // 2. ダメならOpenStreetMap (Nominatim) で検索
+  try {
+    const osmUrl = 'https://openstreetmap.org' + encodeURIComponent(query);
+    const res = await fetch(osmUrl);
+    const data = await res.json();
+    if (data && data.length > 0) {
+      targetLat = parseFloat(data[0].lat);
+      targetLon = parseFloat(data[0].lon);
+      document.getElementById('dest-name').textContent = query;
+      updateDisplay();
+      return;
+    }
+    document.getElementById('dest-name').textContent = '見つかりません: ' + query;
   } catch (e) {
-    document.getElementById('dest-name').textContent = '通信エラー: ' + e.message;
+    document.getElementById('dest-name').textContent = '通信エラー(全滅): ' + e.message;
   }
 }
 
