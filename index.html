@@ -66,7 +66,6 @@
   }
   .ctrl-btn.active { border-color: #00ff88; color: #00ff88; }
 
-  /* 吹き出し内の写真リンクボタン */
   .popup-box {
     text-align: center;
     min-width: 170px;
@@ -352,3 +351,4 @@ async function searchAddress(query) {
   try {
     const osmUrl = ['https://', 'nominatim.openstreetmap.org', '/search?format=json&q='].join('');
     const res = await fetch(osmUrl + encodeURIComponent(query));
+    const data = await res.json();
