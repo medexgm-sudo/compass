@@ -232,8 +232,16 @@ function doManualSearch() {
 
 function cleanQuery(raw) {
   if (!raw) return '';
-  let cleaned = raw.split(/[\[\n\r]/)[0].trim();
-  return cleaned.replace(/^〒\d{3}-\d{4}\s*/, '');
+  const lines = raw.split(/[\n\r]+/);
+  for (let line of lines) {
+    let val = line.replace(/^\[[^\]]+\]:\s*/, '').trim();
+    val = val.replace(/^〒\d{3}-\d{4}\s*/, '').trim();
+    if (/^-?\d+\.\d+\s*,\s*-?\d+\.\d+$/.test(val) || /[都道府県市区町村丁目番地号駅]/.test(val)) {
+      return val;
+    }
+  }
+  let fallback = lines[0].replace(/^\[[^\]]+\]:\s*/, '').trim();
+  return fallback.replace(/^〒\d{3}-\d{4}\s*/, '');
 }
 
 async function searchAddress(query) {
