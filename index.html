@@ -4,8 +4,6 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>方向線マップ</title>
-<link rel="stylesheet" href="https://unpkg.com" />
-<script src="https://unpkg.com"></script>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body, html { height: 100%; width: 100%; overflow: hidden; font-family: -apple-system, BlinkMacSystemFont, sans-serif; }
@@ -129,58 +127,93 @@
 </div>
 
 <script>
-const map = L.map('map', { zoomControl: false }).setView([35.6895, 139.6917], 15);
-const tileUrl = 'https://' + 'cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png';
-L.tileLayer(tileUrl, {
-  attribution: '国土地理院',
-  maxZoom: 18
-}).addTo(map);
+// Leaflet CSSとJSを完全なURLで確実に読み込む
+const leafletCss = document.createElement('link');
+leafletCss.rel = 'stylesheet';
+leafletCss.href = 'https://' + 'https://unpkg.com';
+document.head.appendChild(leafletCss);
 
+const leafletScript = document.createElement('script');
+leafletScript.src = 'https://' + 'https://unpkg.com';
+leafletScript.onload = initApp;
+document.head.appendChild(leafletScript);
+
+let map, curMarker, targetMarker, guideLine;
 let curLat = null, curLon = null;
 let targetLat = null, targetLon = null;
 let autoFollow = true;
 
-const curMarker = L.circleMarker([0, 0], {
-  radius: 9,
-  fillColor: '#007aff',
-  color: '#ffffff',
-  weight: 3,
-  fillOpacity: 1
-});
+function initApp() {
+  map = L.map('map', { zoomControl: false }).setView([35.6895, 139.6917], 15);
+  const tileUrl = 'https://' + 'cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png';
+  L.tileLayer(tileUrl, {
+    attribution: '国土地理院',
+    maxZoom: 18
+  }).addTo(map);
 
-const targetMarker = L.circleMarker([0, 0], {
-  radius: 10,
-  fillColor: '#ff3b30',
-  color: '#ffffff',
-  weight: 3,
-  fillOpacity: 1
-});
+  curMarker = L.circleMarker([0, 0], {
+    radius: 9,
+    fillColor: '#007aff',
+    color: '#ffffff',
+    weight: 3,
+    fillOpacity: 1
+  });
 
-const guideLine = L.polyline([], {
-  color: '#ff3b30',
-  weight: 5,
-  opacity: 0.85,
-  dashArray: '10, 8'
-});
+  targetMarker = L.circleMarker([0, 0], {
+    radius: 10,
+    fillColor: '#ff3b30',
+    color: '#ffffff',
+    weight: 3,
+    fillOpacity: 1
+  });
 
-map.on('dragstart', () => {
-  autoFollow = false;
-  document.getElementById('follow-btn').classList.remove('active');
-});
+  guideLine = L.polyline([], {
+    color: '#ff3b30',
+    weight: 5,
+    opacity: 0.85,
+    dashArray: '10, 8'
+  });
+
+  map.on('dragstart', () => {
+    autoFollow = false;
+    document.getElementById('follow-btn').classList.remove('active');
+  });
+
+  // URLパラメータ（?dest=...）から自動読み込み
+  const params = new URLSearchParams(location.search);
+  const initDest = cleanQuery(params.get('dest'));
+  if (initDest) {
+    document.getElementById('addr-input').value = initDest;
+    searchAddress(initDest);
+  }
+
+  // GPSリアルタイム監視
+  if ('geolocation' in navigator) {
+    navigator.geolocation.watchPosition(pos => {
+      curLat = pos.coords.latitude;
+      curLon = pos.coords.longitude;
+      curMarker.setLatLng([curLat, curLon]).addTo(map);
+      if (autoFollow) map.setView([curLat, curLon]);
+      updateMapAndLine();
+    }, err => {
+      document.getElementById('dist-label').textContent = 'GPS待機';
+    }, { enableHighAccuracy: true, maximumAge: 1000 });
+  }
+}
 
 function toggleFollow() {
   autoFollow = !autoFollow;
   const btn = document.getElementById('follow-btn');
   if (autoFollow) {
     btn.classList.add('active');
-    if (curLat !== null) map.setView([curLat, curLon]);
+    if (curLat !== null && map) map.setView([curLat, curLon]);
   } else {
     btn.classList.remove('active');
   }
 }
 
 function fitBoth() {
-  if (curLat !== null && targetLat !== null) {
+  if (curLat !== null && targetLat !== null && map) {
     autoFollow = false;
     document.getElementById('follow-btn').classList.remove('active');
     map.fitBounds([[curLat, curLon], [targetLat, targetLon]], { padding: [60, 60] });
@@ -202,13 +235,6 @@ function cleanQuery(raw) {
   if (!raw) return '';
   let cleaned = raw.split(/[\[\n\r]/)[0].trim();
   return cleaned.replace(/^〒\d{3}-\d{4}\s*/, '');
-}
-
-const params = new URLSearchParams(location.search);
-const initDest = cleanQuery(params.get('dest'));
-if (initDest) {
-  document.getElementById('addr-input').value = initDest;
-  searchAddress(initDest);
 }
 
 async function searchAddress(query) {
@@ -252,26 +278,16 @@ function setTarget(lat, lon, label) {
   targetLat = lat;
   targetLon = lon;
   document.getElementById('dest-label').textContent = '📍 ' + label;
-  targetMarker.setLatLng([targetLat, targetLon]).addTo(map);
-  updateMapAndLine();
-  if (curLat !== null) fitBoth();
-  else map.setView([targetLat, targetLon], 15);
-}
-
-if ('geolocation' in navigator) {
-  navigator.geolocation.watchPosition(pos => {
-    curLat = pos.coords.latitude;
-    curLon = pos.coords.longitude;
-    curMarker.setLatLng([curLat, curLon]).addTo(map);
-    if (autoFollow) map.setView([curLat, curLon]);
+  if (targetMarker && map) {
+    targetMarker.setLatLng([targetLat, targetLon]).addTo(map);
     updateMapAndLine();
-  }, err => {
-    document.getElementById('dist-label').textContent = 'GPS待機';
-  }, { enableHighAccuracy: true, maximumAge: 1000 });
+    if (curLat !== null) fitBoth();
+    else map.setView([targetLat, targetLon], 15);
+  }
 }
 
 function updateMapAndLine() {
-  if (curLat === null || targetLat === null) return;
+  if (curLat === null || targetLat === null || !guideLine || !map) return;
 
   guideLine.setLatLngs([[curLat, curLon], [targetLat, targetLon]]).addTo(map);
 
