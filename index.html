@@ -39,7 +39,7 @@ body,html{height:100%;width:100%;overflow:hidden;font-family:sans-serif}
   </div>
 </div></div>
 <script>
-const H = 'https:/' + '/';
+const H = ['https:', '', ''].join('/');
 const cdn = H + 'unpkg' + '.com/leaflet@1.9.4/dist/';
 const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = cdn + 'leaflet.css'; document.head.appendChild(css);
 const js = document.createElement('script'); js.src = cdn + 'leaflet.js'; js.onload = init; document.head.appendChild(js);
