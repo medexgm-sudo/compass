@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Mini Compass v4</title>
+<title>Mini Compass v5</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
@@ -96,10 +96,10 @@
 </div>
 
 <div id="distance">--- m</div>
-<div id="mode-badge">センサー待機中 (v4)</div>
+<div id="mode-badge">センサー待機中 (v5)</div>
 
 <div id="manual-panel">
-  <input type="text" id="addr-input" placeholder="住所を入力">
+  <input type="text" id="addr-input" placeholder="住所 または 緯度,経度">
   <div>
     <button onclick="manualSearch()">決定</button>
     <button onclick="togglePanel()" style="background:#555;color:#fff;margin-left:6px;">閉じる</button>
@@ -143,10 +143,19 @@ function manualSearch() {
 }
 
 async function searchAddress(query) {
+  // ★ 緯度,経度（例: 35.666753,139.748262）が来た場合はAPI検索せず直接セット
+  const coordMatch = query.match(/(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)/);
+  if (coordMatch) {
+    targetLat = parseFloat(coordMatch[1]);
+    targetLon = parseFloat(coordMatch[2]);
+    document.getElementById('dest-name').textContent = `座標指定 (${targetLat.toFixed(4)}, ${targetLon.toFixed(4)})`;
+    updateDisplay();
+    return;
+  }
+
   document.getElementById('dest-name').textContent = '検索中: ' + query;
   const gsiUrl = 'https://' + 'msearch.gsi.go.jp/address-search/AddressSearch?q=';
   
-  // 1. まず国土地理院APIを試す
   try {
     let res = await fetch(gsiUrl + encodeURIComponent(query));
     let data = await res.json();
@@ -163,7 +172,6 @@ async function searchAddress(query) {
     }
   } catch (e) {}
 
-  // 2. ダメならOpenStreetMap (Nominatim) で検索
   try {
     const osmUrl = 'https://' + 'nominatim.openstreetmap.org/search?format=json&q=';
     const res = await fetch(osmUrl + encodeURIComponent(query));
