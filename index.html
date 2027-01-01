@@ -3,123 +3,217 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Mini Compass v5</title>
+<title>方向線マップ</title>
+<link rel="stylesheet" href="https://unpkg.com" />
+<script src="https://unpkg.com"></script>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  body {
-    background: #111;
+  body, html { height: 100%; width: 100%; overflow: hidden; font-family: -apple-system, BlinkMacSystemFont, sans-serif; }
+  #map { height: 100%; width: 100%; z-index: 1; }
+
+  /* 上部情報バー */
+  #top-bar {
+    position: fixed;
+    top: 10px;
+    left: 10px;
+    right: 10px;
+    background: rgba(17, 17, 17, 0.88);
     color: #fff;
-    font-family: -apple-system, BlinkMacSystemFont, sans-serif;
-    height: 100vh;
+    padding: 10px 14px;
+    border-radius: 12px;
+    z-index: 1000;
     display: flex;
-    flex-direction: column;
+    justify-content: space-between;
     align-items: center;
-    justify-content: center;
-    overflow: hidden;
-    user-select: none;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+    backdrop-filter: blur(4px);
   }
-  #dest-name {
+  #dest-label {
     font-size: 13px;
-    color: #aaa;
+    color: #ccc;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    max-width: 92vw;
-    margin-bottom: 4px;
+    max-width: 62%;
     cursor: pointer;
   }
-  #arrow-box {
-    width: 110px;
-    height: 110px;
+  #dist-label {
+    font-size: 20px;
+    font-weight: 800;
+    color: #00ff88;
+  }
+
+  /* 右下コントロールボタン */
+  #controls {
+    position: fixed;
+    bottom: 24px;
+    right: 14px;
+    z-index: 1000;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .ctrl-btn {
+    background: #111;
+    color: #fff;
+    border: 1px solid #444;
+    border-radius: 50%;
+    width: 48px;
+    height: 48px;
+    font-size: 20px;
     display: flex;
     align-items: center;
     justify-content: center;
-    transition: transform 0.15s ease-out;
+    box-shadow: 0 3px 8px rgba(0,0,0,0.4);
+    cursor: pointer;
   }
-  svg {
-    width: 100%;
-    height: 100%;
-    filter: drop-shadow(0 0 6px rgba(0, 255, 136, 0.5));
-  }
-  #distance {
-    font-size: 28px;
-    font-weight: 800;
-    color: #00ff88;
-    margin-top: 2px;
-    letter-spacing: 0.5px;
-  }
-  #mode-badge {
-    font-size: 10px;
-    color: #666;
-    margin-top: 2px;
-  }
-  #manual-panel {
+  .ctrl-btn.active { border-color: #00ff88; color: #00ff88; }
+
+  /* 手動検索パネル */
+  #search-modal {
     display: none;
     position: fixed;
     inset: 0;
-    background: rgba(0,0,0,0.92);
-    flex-direction: column;
+    background: rgba(0,0,0,0.85);
+    z-index: 2000;
     align-items: center;
     justify-content: center;
-    padding: 12px;
-    z-index: 10;
+    padding: 20px;
   }
-  #manual-panel input {
-    width: 90%;
-    padding: 8px;
-    font-size: 14px;
-    border-radius: 6px;
-    border: 1px solid #444;
+  #search-box {
     background: #222;
-    color: #fff;
-    margin-bottom: 8px;
+    padding: 16px;
+    border-radius: 12px;
+    width: 100%;
+    max-width: 360px;
   }
-  #manual-panel button {
+  #search-box input {
+    width: 100%;
+    padding: 10px;
+    font-size: 15px;
+    border-radius: 8px;
+    border: 1px solid #555;
+    background: #111;
+    color: #fff;
+    margin-bottom: 10px;
+  }
+  #search-box button {
     padding: 8px 16px;
     font-size: 14px;
-    border-radius: 6px;
+    border-radius: 8px;
     border: none;
-    background: #00ff88;
-    color: #000;
     font-weight: bold;
+    cursor: pointer;
   }
 </style>
 </head>
 <body>
 
-<div id="dest-name" onclick="togglePanel()">目的地未設定 (タップで入力)</div>
-
-<div id="arrow-box">
-  <svg viewBox="0 0 100 100">
-    <polygon points="50,8 85,88 50,68 15,88" fill="#00ff88"/>
-  </svg>
+<div id="top-bar">
+  <div id="dest-label" onclick="openModal()">📍 目的地をタップして入力</div>
+  <div id="dist-label">--- m</div>
 </div>
 
-<div id="distance">--- m</div>
-<div id="mode-badge">センサー待機中 (v5)</div>
+<div id="map"></div>
 
-<div id="manual-panel">
-  <input type="text" id="addr-input" placeholder="住所 または 緯度,経度">
-  <div>
-    <button onclick="manualSearch()">決定</button>
-    <button onclick="togglePanel()" style="background:#555;color:#fff;margin-left:6px;">閉じる</button>
+<div id="controls">
+  <button class="ctrl-btn active" id="follow-btn" onclick="toggleFollow()" title="現在地追従">◎</button>
+  <button class="ctrl-btn" onclick="fitBoth()" title="全体表示">↔</button>
+</div>
+
+<div id="search-modal">
+  <div id="search-box">
+    <input type="text" id="addr-input" placeholder="住所・駅名・緯度,経度">
+    <div style="text-align:right;">
+      <button onclick="closeModal()" style="background:#555;color:#fff;margin-right:6px;">閉じる</button>
+      <button onclick="doManualSearch()" style="background:#00ff88;color:#000;">決定</button>
+    </div>
   </div>
 </div>
 
 <script>
-let targetLat = null, targetLon = null;
+// 北固定の標準地図（国土地理院淡色地図）
+const map = L.map('map', { zoomControl: false }).setView([35.6895, 139.6917], 15);
+L.tileLayer('https://gsi.go.jp{z}/{x}/{y}.png', {
+  attribution: '国土地理院',
+  maxZoom: 18
+}).addTo(map);
+
 let curLat = null, curLon = null;
-let smoothHeading = 0;
-let gpsHeading = null;
-let speedKmh = 0;
+let targetLat = null, targetLon = null;
+let autoFollow = true;
+
+// 現在地マーカー（青い丸）
+const curMarker = L.circleMarker([0, 0], {
+  radius: 9,
+  fillColor: '#007aff',
+  color: '#ffffff',
+  weight: 3,
+  fillOpacity: 1
+});
+
+// 目的地マーカー（赤いピン風サークル）
+const targetMarker = L.circleMarker([0, 0], {
+  radius: 10,
+  fillColor: '#ff3b30',
+  color: '#ffffff',
+  weight: 3,
+  fillOpacity: 1
+});
+
+// 現在地と目的地を結ぶ方向線（赤い破線＋太線）
+const guideLine = L.polyline([], {
+  color: '#ff3b30',
+  weight: 5,
+  opacity: 0.85,
+  dashArray: '10, 8'
+});
+
+// 地図を手動ドラッグしたら自動追従を一時解除
+map.on('dragstart', () => {
+  autoFollow = false;
+  document.getElementById('follow-btn').classList.remove('active');
+});
+
+function toggleFollow() {
+  autoFollow = !autoFollow;
+  const btn = document.getElementById('follow-btn');
+  if (autoFollow) {
+    btn.classList.add('active');
+    if (curLat !== null) map.setView([curLat, curLon]);
+  } else {
+    btn.classList.remove('active');
+  }
+}
+
+// 現在地と目的地の両方が画面に収まるズームに調整
+function fitBoth() {
+  if (curLat !== null && targetLat !== null) {
+    autoFollow = false;
+    document.getElementById('follow-btn').classList.remove('active');
+    map.fitBounds([[curLat, curLon], [targetLat, targetLon]], { padding: [60, 60] });
+  }
+}
+
+// スリープ防止
+document.addEventListener('click', async () => {
+  try { if ('wakeLock' in navigator) await navigator.wakeLock.request('screen'); } catch (e) {}
+}, { once: true });
+
+function openModal() { document.getElementById('search-modal').style.display = 'flex'; }
+function closeModal() { document.getElementById('search-modal').style.display = 'none'; }
+function doManualSearch() {
+  const val = cleanQuery(document.getElementById('addr-input').value);
+  if (val) { searchAddress(val); closeModal(); }
+}
 
 function cleanQuery(raw) {
   if (!raw) return '';
   let cleaned = raw.split(/[\[\n\r]/)[0].trim();
-  cleaned = cleaned.replace(/^〒\d{3}-\d{4}\s*/, '');
-  return cleaned;
+  return cleaned.replace(/^〒\d{3}-\d{4}\s*/, '');
 }
 
+// URLパラメータ（?dest=...）から自動読み込み
 const params = new URLSearchParams(location.search);
 const initDest = cleanQuery(params.get('dest'));
 if (initDest) {
@@ -127,35 +221,16 @@ if (initDest) {
   searchAddress(initDest);
 }
 
-async function keepAwake() {
-  try { if ('wakeLock' in navigator) await navigator.wakeLock.request('screen'); } catch (e) {}
-}
-document.addEventListener('click', keepAwake, { once: true });
-
-function togglePanel() {
-  const p = document.getElementById('manual-panel');
-  p.style.display = (p.style.display === 'flex') ? 'none' : 'flex';
-}
-
-function manualSearch() {
-  const val = cleanQuery(document.getElementById('addr-input').value);
-  if (val) { searchAddress(val); togglePanel(); }
-}
-
 async function searchAddress(query) {
-  // ★ 緯度,経度（例: 35.666753,139.748262）が来た場合はAPI検索せず直接セット
   const coordMatch = query.match(/(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)/);
   if (coordMatch) {
-    targetLat = parseFloat(coordMatch[1]);
-    targetLon = parseFloat(coordMatch[2]);
-    document.getElementById('dest-name').textContent = `座標指定 (${targetLat.toFixed(4)}, ${targetLon.toFixed(4)})`;
-    updateDisplay();
+    setTarget(parseFloat(coordMatch[1]), parseFloat(coordMatch[2]), `座標 (${coordMatch[1]}, ${coordMatch[2]})`);
     return;
   }
 
-  document.getElementById('dest-name').textContent = '検索中: ' + query;
+  document.getElementById('dest-label').textContent = '🔍 検索中: ' + query;
   const gsiUrl = 'https://' + 'msearch.gsi.go.jp/address-search/AddressSearch?q=';
-  
+
   try {
     let res = await fetch(gsiUrl + encodeURIComponent(query));
     let data = await res.json();
@@ -164,10 +239,7 @@ async function searchAddress(query) {
       data = await res.json();
     }
     if (data && data.length > 0) {
-      targetLon = data[0].geometry.coordinates[0];
-      targetLat = data[0].geometry.coordinates[1];
-      document.getElementById('dest-name').textContent = data[0].properties.title || query;
-      updateDisplay();
+      setTarget(data[0].geometry.coordinates[1], data[0].geometry.coordinates[0], data[0].properties.title || query);
       return;
     }
   } catch (e) {}
@@ -177,79 +249,54 @@ async function searchAddress(query) {
     const res = await fetch(osmUrl + encodeURIComponent(query));
     const data = await res.json();
     if (data && data.length > 0) {
-      targetLat = parseFloat(data[0].lat);
-      targetLon = parseFloat(data[0].lon);
-      document.getElementById('dest-name').textContent = query;
-      updateDisplay();
+      setTarget(parseFloat(data[0].lat), parseFloat(data[0].lon), query);
       return;
     }
-    document.getElementById('dest-name').textContent = '見つかりません: ' + query;
+    document.getElementById('dest-label').textContent = '❌ 見つかりません: ' + query;
   } catch (e) {
-    document.getElementById('dest-name').textContent = '通信エラー: ' + e.message;
+    document.getElementById('dest-label').textContent = '⚠️ 通信エラー';
   }
 }
 
+function setTarget(lat, lon, label) {
+  targetLat = lat;
+  targetLon = lon;
+  document.getElementById('dest-label').textContent = '📍 ' + label;
+  targetMarker.setLatLng([targetLat, targetLon]).addTo(map);
+  updateMapAndLine();
+  if (curLat !== null) fitBoth();
+  else map.setView([targetLat, targetLon], 15);
+}
+
+// GPSリアルタイム監視
 if ('geolocation' in navigator) {
   navigator.geolocation.watchPosition(pos => {
     curLat = pos.coords.latitude;
     curLon = pos.coords.longitude;
-    speedKmh = (pos.coords.speed || 0) * 3.6;
-    if (pos.coords.heading !== null && !isNaN(pos.coords.heading)) {
-      gpsHeading = pos.coords.heading;
-    }
-    updateDisplay();
+    curMarker.setLatLng([curLat, curLon]).addTo(map);
+    if (autoFollow) map.setView([curLat, curLon]);
+    updateMapAndLine();
   }, err => {
-    document.getElementById('mode-badge').textContent = 'GPSエラー: ' + err.message;
+    document.getElementById('dist-label').textContent = 'GPS待機';
   }, { enableHighAccuracy: true, maximumAge: 1000 });
 }
 
-function handleOrientation(e) {
-  let heading = null;
-  if (e.webkitCompassHeading !== undefined) {
-    heading = e.webkitCompassHeading;
-  } else if (e.alpha !== null) {
-    heading = 360 - e.alpha;
-  }
-  if (heading !== null) {
-    let diff = ((heading - smoothHeading + 540) % 360) - 180;
-    smoothHeading = (smoothHeading + diff * 0.25 + 360) % 360;
-    updateDisplay();
-  }
-}
-window.addEventListener('deviceorientationabsolute', handleOrientation, true);
-window.addEventListener('deviceorientation', handleOrientation, true);
+function updateMapAndLine() {
+  if (curLat === null || targetLat === null) return;
 
-function calcBearingAndDist(lat1, lon1, lat2, lon2) {
+  // 2点間に赤い方向線を引く
+  guideLine.setLatLngs([[curLat, curLon], [targetLat, targetLon]]).addTo(map);
+
+  // 直線距離計算
   const R = 6371000;
   const rad = Math.PI / 180;
-  const dLat = (lat2 - lat1) * rad;
-  const dLon = (lon2 - lon1) * rad;
-  const a = Math.sin(dLat/2)**2 + Math.cos(lat1*rad) * Math.cos(lat2*rad) * Math.sin(dLon/2)**2;
+  const dLat = (targetLat - curLat) * rad;
+  const dLon = (targetLon - curLon) * rad;
+  const a = Math.sin(dLat/2)**2 + Math.cos(curLat*rad) * Math.cos(targetLat*rad) * Math.sin(dLon/2)**2;
   const dist = R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 
-  const y = Math.sin(dLon) * Math.cos(lat2*rad);
-  const x = Math.cos(lat1*rad)*Math.sin(lat2*rad) - Math.sin(lat1*rad)*Math.cos(lat2*rad)*Math.cos(dLon);
-  const brng = (Math.atan2(y, x) / rad + 360) % 360;
-  return { dist, brng };
-}
-
-function updateDisplay() {
-  if (curLat === null || targetLat === null) return;
-  const { dist, brng } = calcBearingAndDist(curLat, curLon, targetLat, targetLon);
-
-  document.getElementById('distance').textContent =
+  document.getElementById('dist-label').textContent =
     dist >= 1000 ? (dist / 1000).toFixed(1) + ' km' : Math.round(dist) + ' m';
-
-  let activeHeading = smoothHeading;
-  if (speedKmh >= 5 && gpsHeading !== null) {
-    activeHeading = gpsHeading;
-    document.getElementById('mode-badge').textContent = `GPS移動 (${Math.round(speedKmh)}km/h)`;
-  } else {
-    document.getElementById('mode-badge').textContent = '磁気コンパス';
-  }
-
-  const relativeAngle = (brng - activeHeading + 360) % 360;
-  document.getElementById('arrow-box').style.transform = `rotate(${relativeAngle}deg)`;
 }
 </script>
 </body>
