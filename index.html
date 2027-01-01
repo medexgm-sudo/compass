@@ -2,353 +2,150 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>方向線マップ (OSM・写真対応)</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>方向線マップ</title>
 <style>
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  body, html { height: 100%; width: 100%; overflow: hidden; font-family: -apple-system, BlinkMacSystemFont, sans-serif; }
-  #map { height: 100%; width: 100%; z-index: 1; background: #e5e3df; }
-
-  #top-bar {
-    position: fixed;
-    top: 10px;
-    left: 10px;
-    right: 10px;
-    background: rgba(17, 17, 17, 0.88);
-    color: #fff;
-    padding: 10px 14px;
-    border-radius: 12px;
-    z-index: 1000;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    box-shadow: 0 4px 12px rgba(0,0,0,0.3);
-    backdrop-filter: blur(4px);
-  }
-  #dest-label {
-    font-size: 13px;
-    color: #ccc;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    max-width: 62%;
-    cursor: pointer;
-  }
-  #dist-label {
-    font-size: 20px;
-    font-weight: 800;
-    color: #00ff88;
-  }
-
-  #controls {
-    position: fixed;
-    bottom: 24px;
-    right: 14px;
-    z-index: 1000;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-  }
-  .ctrl-btn {
-    background: #111;
-    color: #fff;
-    border: 1px solid #444;
-    border-radius: 50%;
-    width: 48px;
-    height: 48px;
-    font-size: 15px;
-    font-weight: bold;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    box-shadow: 0 3px 8px rgba(0,0,0,0.4);
-    cursor: pointer;
-  }
-  .ctrl-btn.active { border-color: #00ff88; color: #00ff88; }
-
-  .popup-box {
-    text-align: center;
-    min-width: 170px;
-    font-family: sans-serif;
-  }
-  .popup-title {
-    font-weight: bold;
-    font-size: 13px;
-    margin-bottom: 8px;
-    color: #222;
-  }
-  .popup-btn {
-    display: block;
-    width: 100%;
-    padding: 7px 10px;
-    margin-top: 5px;
-    border-radius: 6px;
-    text-decoration: none;
-    font-size: 12px;
-    font-weight: bold;
-    color: #fff !important;
-  }
-  .btn-gmap { background: #1a73e8; }
-  .btn-sv { background: #0f9d58; }
-
-  #search-modal {
-    display: none;
-    position: fixed;
-    inset: 0;
-    background: rgba(0,0,0,0.85);
-    z-index: 2000;
-    align-items: center;
-    justify-content: center;
-    padding: 20px;
-  }
-  #search-box {
-    background: #222;
-    padding: 16px;
-    border-radius: 12px;
-    width: 100%;
-    max-width: 360px;
-  }
-  #search-box input {
-    width: 100%;
-    padding: 10px;
-    font-size: 15px;
-    border-radius: 8px;
-    border: 1px solid #555;
-    background: #111;
-    color: #fff;
-    margin-bottom: 10px;
-  }
-  #search-box button {
-    padding: 8px 16px;
-    font-size: 14px;
-    border-radius: 8px;
-    border: none;
-    font-weight: bold;
-    cursor: pointer;
-  }
+*{box-sizing:border-box;margin:0;padding:0}
+body,html{height:100%;width:100%;overflow:hidden;font-family:sans-serif}
+#map{height:100%;width:100%;z-index:1;background:#e5e3df}
+#top{position:fixed;top:10px;left:10px;right:10px;background:rgba(17,17,17,.9);color:#fff;padding:10px 14px;border-radius:12px;z-index:1000;display:flex;justify-content:space-between;align-items:center}
+#dest{font-size:13px;color:#ccc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:62%;cursor:pointer}
+#dist{font-size:20px;font-weight:800;color:#00ff88}
+#ctrls{position:fixed;bottom:24px;right:14px;z-index:1000;display:flex;flex-direction:column;gap:10px}
+.btn{background:#111;color:#fff;border:1px solid #444;border-radius:50%;width:48px;height:48px;font-size:14px;font-weight:bold;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.btn.on{border-color:#00ff88;color:#00ff88}
+.pbox{text-align:center;min-width:160px}
+.pbtn{display:block;padding:7px;margin-top:5px;border-radius:6px;text-decoration:none;font-size:12px;font-weight:bold;color:#fff!important}
+#modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:2000;align-items:center;justify-content:center;padding:20px}
+#mbox{background:#222;padding:16px;border-radius:12px;width:100%;max-width:340px}
+#mbox input{width:100%;padding:10px;font-size:15px;border-radius:8px;border:1px solid #555;background:#111;color:#fff;margin-bottom:10px}
+#mbox button{padding:8px 14px;font-size:14px;border-radius:8px;border:none;font-weight:bold}
 </style>
 </head>
 <body>
-
-<div id="top-bar">
-  <div id="dest-label" onclick="openModal()">📍 目的地をタップして入力</div>
-  <div id="dist-label">--- m</div>
-</div>
-
+<div id="top"><div id="dest" onclick="toggleM(1)">📍 目的地をタップして入力</div><div id="dist">--- m</div></div>
 <div id="map"></div>
-
-<div id="controls">
-  <button class="ctrl-btn" id="photo-btn" onclick="openDestPhoto()" title="目的地の写真">📷</button>
-  <button class="ctrl-btn" id="layer-btn" onclick="switchLayer()" title="地図切替">OSM</button>
-  <button class="ctrl-btn active" id="follow-btn" onclick="toggleFollow()" title="現在地追従">◎</button>
-  <button class="ctrl-btn" onclick="fitBoth()" title="全体表示">↔</button>
+<div id="ctrls">
+  <button class="btn" onclick="openPhoto()">📷</button>
+  <button class="btn" id="lbtn" onclick="swLayer()">OSM</button>
+  <button class="btn on" id="fbtn" onclick="tgFollow()">◎</button>
+  <button class="btn" onclick="fitAll()">↔</button>
 </div>
-
-<div id="search-modal">
-  <div id="search-box">
-    <input type="text" id="addr-input" placeholder="住所・駅名・緯度,経度">
-    <div style="text-align:right;">
-      <button onclick="closeModal()" style="background:#555;color:#fff;margin-right:6px;">閉じる</button>
-      <button onclick="doManualSearch()" style="background:#00ff88;color:#000;">決定</button>
-    </div>
+<div id="modal"><div id="mbox">
+  <input id="inp" placeholder="住所・駅名・緯度,経度">
+  <div style="text-align:right">
+    <button onclick="toggleM(0)" style="background:#555;color:#fff;margin-right:6px">閉じる</button>
+    <button onclick="manSearch()" style="background:#00ff88;color:#000">決定</button>
   </div>
-</div>
-
+</div></div>
 <script>
-const cdnBase = ['https://', 'unpkg', '.com/', 'leaflet@1.9.4/dist/'].join('');
+const H = 'https:/' + '/';
+const cdn = H + 'unpkg' + '.com/leaflet@1.9.4/dist/';
+const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = cdn + 'leaflet.css'; document.head.appendChild(css);
+const js = document.createElement('script'); js.src = cdn + 'leaflet.js'; js.onload = init; document.head.appendChild(js);
 
-const leafletCss = document.createElement('link');
-leafletCss.rel = 'stylesheet';
-leafletCss.href = cdnBase + 'leaflet.css';
-document.head.appendChild(leafletCss);
+let map, cMk, tMk, line, osmL, gsiL, isOsm = true, follow = true;
+let cLat = null, cLon = null, tLat = null, tLon = null, tName = '';
 
-const leafletScript = document.createElement('script');
-leafletScript.src = cdnBase + 'leaflet.js';
-leafletScript.onload = initApp;
-document.head.appendChild(leafletScript);
-
-let map, curMarker, targetMarker, guideLine;
-let osmLayer, gsiLayer;
-let isOsm = true;
-let curLat = null, curLon = null;
-let targetLat = null, targetLon = null;
-let targetName = '';
-let autoFollow = true;
-
-function initApp() {
+function init() {
   map = L.map('map', { zoomControl: false }).setView([35.6895, 139.6917], 15);
+  osmL = L.tileLayer(H + 'tile.openstreetmap' + '.org/{z}/{x}/{y}.png', { maxZoom: 19 });
+  gsiL = L.tileLayer(H + 'cyberjapandata.gsi' + '.go.jp/xyz/pale/{z}/{x}/{y}.png', { maxZoom: 18 });
+  osmL.addTo(map);
+  cMk = L.circleMarker([0,0], { radius: 9, fillColor: '#007aff', color: '#fff', weight: 3, fillOpacity: 1 });
+  tMk = L.circleMarker([0,0], { radius: 12, fillColor: '#ff3b30', color: '#fff', weight: 3, fillOpacity: 1 });
+  line = L.polyline([], { color: '#ff3b30', weight: 5, opacity: .85, dashArray: '10,8' });
+  map.on('dragstart', () => { follow = false; document.getElementById('fbtn').classList.remove('on'); });
 
-  const osmUrl = ['https://', 'tile.openstreetmap.org', '/{z}/{x}/{y}.png'].join('');
-  osmLayer = L.tileLayer(osmUrl, {
-    attribution: '&copy; OpenStreetMap',
-    maxZoom: 19
-  });
-
-  const gsiUrl = ['https://', 'cyberjapandata.gsi.go.jp', '/xyz/pale/{z}/{x}/{y}.png'].join('');
-  gsiLayer = L.tileLayer(gsiUrl, {
-    attribution: '国土地理院',
-    maxZoom: 18
-  });
-
-  osmLayer.addTo(map);
-
-  curMarker = L.circleMarker([0, 0], {
-    radius: 9,
-    fillColor: '#007aff',
-    color: '#ffffff',
-    weight: 3,
-    fillOpacity: 1
-  });
-
-  targetMarker = L.circleMarker([0, 0], {
-    radius: 12,
-    fillColor: '#ff3b30',
-    color: '#ffffff',
-    weight: 3,
-    fillOpacity: 1
-  });
-
-  guideLine = L.polyline([], {
-    color: '#ff3b30',
-    weight: 5,
-    opacity: 0.85,
-    dashArray: '10, 8'
-  });
-
-  map.on('dragstart', () => {
-    autoFollow = false;
-    document.getElementById('follow-btn').classList.remove('active');
-  });
-
-  const params = new URLSearchParams(location.search);
-  const initDest = cleanQuery(params.get('dest'));
-  if (initDest) {
-    document.getElementById('addr-input').value = initDest;
-    searchAddress(initDest);
-  }
+  const q = clean(new URLSearchParams(location.search).get('dest'));
+  if (q) { document.getElementById('inp').value = q; search(q); }
 
   if ('geolocation' in navigator) {
-    navigator.geolocation.watchPosition(pos => {
-      curLat = pos.coords.latitude;
-      curLon = pos.coords.longitude;
-      curMarker.setLatLng([curLat, curLon]).addTo(map);
-      if (autoFollow) map.setView([curLat, curLon]);
-      updateMapAndLine();
-    }, err => {
-      document.getElementById('dist-label').textContent = 'GPS待機';
-    }, { enableHighAccuracy: true, maximumAge: 1000 });
+    navigator.geolocation.watchPosition(p => {
+      cLat = p.coords.latitude; cLon = p.coords.longitude;
+      cMk.setLatLng([cLat, cLon]).addTo(map);
+      if (follow) map.setView([cLat, cLon]);
+      draw();
+    }, () => { document.getElementById('dist').textContent = 'GPS待機'; }, { enableHighAccuracy: true, maximumAge: 1000 });
   }
 }
 
-function getPhotoLinks(lat, lon, label) {
-  const q = encodeURIComponent(label && !label.startsWith('座標') ? label : `${lat},${lon}`);
-  const gmapUrl = ['https://', 'https://google.com', q].join('');
-  const svUrl = ['https://', 'https://google.com', `${lat},${lon}`].join('');
-  return { gmapUrl, svUrl };
+function getUrls(lat, lon, name) {
+  const q = encodeURIComponent(name && !name.startsWith('座標') ? name : lat + ',' + lon);
+  return {
+    gm: H + 'www.google' + '.com/maps/search/?api=1&query=' + q,
+    sv: H + 'www.google' + '.com/maps/@?api=1&map_action=pano&viewpoint=' + lat + ',' + lon
+  };
 }
-
-function openDestPhoto() {
-  if (targetLat === null || targetLon === null) {
-    alert('先に目的地を設定してください');
-    return;
-  }
-  const { gmapUrl } = getPhotoLinks(targetLat, targetLon, targetName);
-  window.open(gmapUrl, '_blank');
-}
-
-function switchLayer() {
+function openPhoto() { if (tLat !== null) window.open(getUrls(tLat, tLon, tName).gm, '_blank'); }
+function swLayer() {
   if (!map) return;
-  const btn = document.getElementById('layer-btn');
-  if (isOsm) {
-    map.removeLayer(osmLayer);
-    gsiLayer.addTo(map);
-    btn.textContent = '地理院';
-    isOsm = false;
-  } else {
-    map.removeLayer(gsiLayer);
-    osmLayer.addTo(map);
-    btn.textContent = 'OSM';
-    isOsm = true;
+  const b = document.getElementById('lbtn');
+  if (isOsm) { map.removeLayer(osmL); gsiL.addTo(map); b.textContent = '地理院'; }
+  else { map.removeLayer(gsiL); osmL.addTo(map); b.textContent = 'OSM'; }
+  isOsm = !isOsm;
+}
+function tgFollow() {
+  follow = !follow;
+  document.getElementById('fbtn').classList.toggle('on', follow);
+  if (follow && cLat !== null) map.setView([cLat, cLon]);
+}
+function fitAll() {
+  if (cLat !== null && tLat !== null) {
+    follow = false; document.getElementById('fbtn').classList.remove('on');
+    map.fitBounds([[cLat, cLon], [tLat, tLon]], { padding: [60, 60] });
   }
 }
+document.addEventListener('click', () => { try { navigator.wakeLock?.request('screen'); } catch(e){} }, { once: true });
+function toggleM(s) { document.getElementById('modal').style.display = s ? 'flex' : 'none'; }
+function manSearch() { const v = clean(document.getElementById('inp').value); if (v) { search(v); toggleM(0); } }
 
-function toggleFollow() {
-  autoFollow = !autoFollow;
-  const btn = document.getElementById('follow-btn');
-  if (autoFollow) {
-    btn.classList.add('active');
-    if (curLat !== null && map) map.setView([curLat, curLon]);
-  } else {
-    btn.classList.remove('active');
-  }
-}
-
-function fitBoth() {
-  if (curLat !== null && targetLat !== null && map) {
-    autoFollow = false;
-    document.getElementById('follow-btn').classList.remove('active');
-    map.fitBounds([[curLat, curLon], [targetLat, targetLon]], { padding: [60, 60] });
-  }
-}
-
-document.addEventListener('click', async () => {
-  try { if ('wakeLock' in navigator) await navigator.wakeLock.request('screen'); } catch (e) {}
-}, { once: true });
-
-function openModal() { document.getElementById('search-modal').style.display = 'flex'; }
-function closeModal() { document.getElementById('search-modal').style.display = 'none'; }
-function doManualSearch() {
-  const val = cleanQuery(document.getElementById('addr-input').value);
-  if (val) { searchAddress(val); closeModal(); }
-}
-
-function cleanQuery(raw) {
+function clean(raw) {
   if (!raw) return '';
-  const coord = raw.match(/(-?\d+\.\d+\s*,\s*-?\d+\.\d+)/);
-  if (coord) return coord[1].replace(/\s+/g, '');
-
-  const parts = raw.split(/(?=\[[^\]]+\]:)/);
-  const ignoreWords = ['現在の地図', 'ここで検索', 'ナビ開始', '経路', '保存', '共有', '閉じる', '戻る', '詳細', '概要', 'クチコミ', '写真', 'スポット', '探索', '自宅', '職場', 'ルート', '方向', 'コンパス'];
-  let candidates = [];
-
-  for (let part of parts) {
-    let val = part.replace(/^\[[^\]]+\]:\s*/, '').replace(/^〒\d{3}-\d{4}\s*/, '').trim();
-    if (!val || val.length < 2) continue;
-    if (/^\d+\s*(分|時間|km|m)$/.test(val)) continue;
-    if (ignoreWords.some(w => val.includes(w))) continue;
-    candidates.push(val);
-  }
-
-  const addr = candidates.find(v => /(東京都|北海道|(?:京都|大阪)府|.{2,3}県|[市区町村])/.test(v));
-  if (addr) return addr;
-
-  return candidates[0] || '';
+  const c = raw.match(/(-?\d+\.\d+\s*,\s*-?\d+\.\d+)/);
+  if (c) return c[1].replace(/\s+/g, '');
+  const ng = ['現在の地図','ここで検索','ナビ開始','経路','保存','共有','閉じる','戻る','詳細','概要','クチコミ','写真','スポット','探索','自宅','職場','ルート','方向','コンパス'];
+  const list = raw.split(/(?=\[[^\]]+\]:)/).map(p => p.replace(/^\[[^\]]+\]:\s*/,'').replace(/^〒\d{3}-\d{4}\s*/,'').trim())
+    .filter(v => v.length >= 2 && !/^\d+\s*(分|時間|km|m)$/.test(v) && !ng.some(w => v.includes(w)));
+  return list.find(v => /(東京都|北海道|(?:京都|大阪)府|.{2,3}県|[市区町村])/.test(v)) || list[0] || '';
 }
 
-async function searchAddress(query) {
-  const coordMatch = query.match(/(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)/);
-  if (coordMatch) {
-    setTarget(parseFloat(coordMatch[1]), parseFloat(coordMatch[2]), `座標 (${coordMatch[1]}, ${coordMatch[2]})`);
-    return;
-  }
-
-  document.getElementById('dest-label').textContent = '🔍 検索中: ' + query;
-  const gsiUrl = ['https://', 'msearch.gsi.go.jp', '/address-search/AddressSearch?q='].join('');
-
+async function search(q) {
+  const m = q.match(/(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)/);
+  if (m) { setT(+m[1], +m[2], '座標 (' + m[1] + ',' + m[2] + ')'); return; }
+  document.getElementById('dest').textContent = '🔍 検索中: ' + q;
   try {
-    let res = await fetch(gsiUrl + encodeURIComponent(query));
-    let data = await res.json();
-    if ((!data || data.length === 0) && query.includes(' ')) {
-      res = await fetch(gsiUrl + encodeURIComponent(query.split(/\s+/)[0]));
-      data = await res.json();
-    }
-    if (data && data.length > 0) {
-      setTarget(data[0].geometry.coordinates[1], data[0].geometry.coordinates[0], data[0].properties.title || query);
-      return;
-    }
-  } catch (e) {}
-
+    const gUrl = H + 'msearch.gsi' + '.go.jp/address-search/AddressSearch?q=';
+    let d = await (await fetch(gUrl + encodeURIComponent(q))).json();
+    if ((!d || !d.length) && q.includes(' ')) d = await (await fetch(gUrl + encodeURIComponent(q.split(/\s+/)[0]))).json();
+    if (d && d.length) { setT(d[0].geometry.coordinates[1], d[0].geometry.coordinates[0], d[0].properties.title || q); return; }
+  } catch(e) {}
   try {
-    const osmUrl = ['https://', 'nominatim.openstreetmap.org', '/search?format=json&q='].join('');
-    const res = await fetch(osmUrl + encodeURIComponent(query));
-    const data = await res.json();
+    const oUrl = H + 'nominatim.openstreetmap' + '.org/search?format=json&q=';
+    const d = await (await fetch(oUrl + encodeURIComponent(q))).json();
+    if (d && d.length) { setT(+d[0].lat, +d[0].lon, q); return; }
+    document.getElementById('dest').textContent = '❌ 見つかりません: ' + q;
+  } catch(e) { document.getElementById('dest').textContent = '⚠️ 通信エラー'; }
+}
+
+function setT(lat, lon, label) {
+  tLat = lat; tLon = lon; tName = label;
+  document.getElementById('dest').textContent = '📍 ' + label;
+  const u = getUrls(lat, lon, label);
+  const html = `<div class="pbox"><b>${label}</b><a href="${u.gm}" target="_blank" class="pbtn" style="background:#1a73e8">📷 写真・施設情報</a><a href="${u.sv}" target="_blank" class="pbtn" style="background:#0f9d58">🚶 ストリートビュー</a></div>`;
+  tMk.setLatLng([tLat, tLon]).bindPopup(html).addTo(map);
+  draw();
+  if (cLat !== null) fitAll(); else map.setView([tLat, tLon], 15);
+}
+
+function draw() {
+  if (cLat === null || tLat === null) return;
+  line.setLatLngs([[cLat, cLon], [tLat, tLon]]).addTo(map);
+  const R = 6371000, r = Math.PI / 180, dLat = (tLat - cLat) * r, dLon = (tLon - cLon) * r;
+  const a = Math.sin(dLat/2)**2 + Math.cos(cLat*r) * Math.cos(tLat*r) * Math.sin(dLon/2)**2;
+  const dist = R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  document.getElementById('dist').textContent = dist >= 1000 ? (dist/1000).toFixed(1) + ' km' : Math.round(dist) + ' m';
+}
+</script>
+</body>
+</html>
