@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>方向線マップ</title>
+<title>方向線マップ (OSM・写真対応)</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body, html { height: 100%; width: 100%; overflow: hidden; font-family: -apple-system, BlinkMacSystemFont, sans-serif; }
@@ -56,7 +56,8 @@
     border-radius: 50%;
     width: 48px;
     height: 48px;
-    font-size: 20px;
+    font-size: 15px;
+    font-weight: bold;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -64,6 +65,32 @@
     cursor: pointer;
   }
   .ctrl-btn.active { border-color: #00ff88; color: #00ff88; }
+
+  /* 吹き出し内の写真リンクボタン */
+  .popup-box {
+    text-align: center;
+    min-width: 170px;
+    font-family: sans-serif;
+  }
+  .popup-title {
+    font-weight: bold;
+    font-size: 13px;
+    margin-bottom: 8px;
+    color: #222;
+  }
+  .popup-btn {
+    display: block;
+    width: 100%;
+    padding: 7px 10px;
+    margin-top: 5px;
+    border-radius: 6px;
+    text-decoration: none;
+    font-size: 12px;
+    font-weight: bold;
+    color: #fff !important;
+  }
+  .btn-gmap { background: #1a73e8; }
+  .btn-sv { background: #0f9d58; }
 
   #search-modal {
     display: none;
@@ -112,6 +139,8 @@
 <div id="map"></div>
 
 <div id="controls">
+  <button class="ctrl-btn" id="photo-btn" onclick="openDestPhoto()" title="目的地の写真">📷</button>
+  <button class="ctrl-btn" id="layer-btn" onclick="switchLayer()" title="地図切替">OSM</button>
   <button class="ctrl-btn active" id="follow-btn" onclick="toggleFollow()" title="現在地追従">◎</button>
   <button class="ctrl-btn" onclick="fitBoth()" title="全体表示">↔</button>
 </div>
@@ -140,17 +169,29 @@ leafletScript.onload = initApp;
 document.head.appendChild(leafletScript);
 
 let map, curMarker, targetMarker, guideLine;
+let osmLayer, gsiLayer;
+let isOsm = true;
 let curLat = null, curLon = null;
 let targetLat = null, targetLon = null;
+let targetName = '';
 let autoFollow = true;
 
 function initApp() {
   map = L.map('map', { zoomControl: false }).setView([35.6895, 139.6917], 15);
-  const tileUrl = ['https://', 'cyberjapandata.gsi.go.jp', '/xyz/pale/{z}/{x}/{y}.png'].join('');
-  L.tileLayer(tileUrl, {
+
+  const osmUrl = ['https://', 'tile.openstreetmap.org', '/{z}/{x}/{y}.png'].join('');
+  osmLayer = L.tileLayer(osmUrl, {
+    attribution: '&copy; OpenStreetMap',
+    maxZoom: 19
+  });
+
+  const gsiUrl = ['https://', 'cyberjapandata.gsi.go.jp', '/xyz/pale/{z}/{x}/{y}.png'].join('');
+  gsiLayer = L.tileLayer(gsiUrl, {
     attribution: '国土地理院',
     maxZoom: 18
-  }).addTo(map);
+  });
+
+  osmLayer.addTo(map);
 
   curMarker = L.circleMarker([0, 0], {
     radius: 9,
@@ -161,7 +202,7 @@ function initApp() {
   });
 
   targetMarker = L.circleMarker([0, 0], {
-    radius: 10,
+    radius: 12,
     fillColor: '#ff3b30',
     color: '#ffffff',
     weight: 3,
@@ -200,6 +241,38 @@ function initApp() {
   }
 }
 
+function getPhotoLinks(lat, lon, label) {
+  const q = encodeURIComponent(label && !label.startsWith('座標') ? label : `${lat},${lon}`);
+  const gmapUrl = ['https://', 'https://google.com', q].join('');
+  const svUrl = ['https://', 'https://google.com', `${lat},${lon}`].join('');
+  return { gmapUrl, svUrl };
+}
+
+function openDestPhoto() {
+  if (targetLat === null || targetLon === null) {
+    alert('先に目的地を設定してください');
+    return;
+  }
+  const { gmapUrl } = getPhotoLinks(targetLat, targetLon, targetName);
+  window.open(gmapUrl, '_blank');
+}
+
+function switchLayer() {
+  if (!map) return;
+  const btn = document.getElementById('layer-btn');
+  if (isOsm) {
+    map.removeLayer(osmLayer);
+    gsiLayer.addTo(map);
+    btn.textContent = '地理院';
+    isOsm = false;
+  } else {
+    map.removeLayer(gsiLayer);
+    osmLayer.addTo(map);
+    btn.textContent = 'OSM';
+    isOsm = true;
+  }
+}
+
 function toggleFollow() {
   autoFollow = !autoFollow;
   const btn = document.getElementById('follow-btn');
@@ -232,11 +305,9 @@ function doManualSearch() {
 
 function cleanQuery(raw) {
   if (!raw) return '';
-  // 1. まずデータ全体から「緯度,経度」を最優先で探す
   const coord = raw.match(/(-?\d+\.\d+\s*,\s*-?\d+\.\d+)/);
   if (coord) return coord[1].replace(/\s+/g, '');
 
-  // 2. スペースで1行に繋がった「[ID]: 値」の塊を1項目ずつ分解する
   const parts = raw.split(/(?=\[[^\]]+\]:)/);
   const ignoreWords = ['現在の地図', 'ここで検索', 'ナビ開始', '経路', '保存', '共有', '閉じる', '戻る', '詳細', '概要', 'クチコミ', '写真', 'スポット', '探索', '自宅', '職場', 'ルート', '方向', 'コンパス'];
   let candidates = [];
@@ -249,7 +320,6 @@ function cleanQuery(raw) {
     candidates.push(val);
   }
 
-  // 都道府県または市区町村を含む本物の住所を優先
   const addr = candidates.find(v => /(東京都|北海道|(?:京都|大阪)府|.{2,3}県|[市区町村])/.test(v));
   if (addr) return addr;
 
@@ -282,44 +352,3 @@ async function searchAddress(query) {
   try {
     const osmUrl = ['https://', 'nominatim.openstreetmap.org', '/search?format=json&q='].join('');
     const res = await fetch(osmUrl + encodeURIComponent(query));
-    const data = await res.json();
-    if (data && data.length > 0) {
-      setTarget(parseFloat(data[0].lat), parseFloat(data[0].lon), query);
-      return;
-    }
-    document.getElementById('dest-label').textContent = '❌ 見つかりません: ' + query;
-  } catch (e) {
-    document.getElementById('dest-label').textContent = '⚠️ 通信エラー';
-  }
-}
-
-function setTarget(lat, lon, label) {
-  targetLat = lat;
-  targetLon = lon;
-  document.getElementById('dest-label').textContent = '📍 ' + label;
-  if (targetMarker && map) {
-    targetMarker.setLatLng([targetLat, targetLon]).addTo(map);
-    updateMapAndLine();
-    if (curLat !== null) fitBoth();
-    else map.setView([targetLat, targetLon], 15);
-  }
-}
-
-function updateMapAndLine() {
-  if (curLat === null || targetLat === null || !guideLine || !map) return;
-
-  guideLine.setLatLngs([[curLat, curLon], [targetLat, targetLon]]).addTo(map);
-
-  const R = 6371000;
-  const rad = Math.PI / 180;
-  const dLat = (targetLat - curLat) * rad;
-  const dLon = (targetLon - curLon) * rad;
-  const a = Math.sin(dLat/2)**2 + Math.cos(curLat*rad) * Math.cos(targetLat*rad) * Math.sin(dLon/2)**2;
-  const dist = R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-
-  document.getElementById('dist-label').textContent =
-    dist >= 1000 ? (dist / 1000).toFixed(1) + ' km' : Math.round(dist) + ' m';
-}
-</script>
-</body>
-</html>
