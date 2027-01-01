@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Mini Compass v3</title>
+<title>Mini Compass v4</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
@@ -96,7 +96,7 @@
 </div>
 
 <div id="distance">--- m</div>
-<div id="mode-badge">センサー待機中 (v3)</div>
+<div id="mode-badge">センサー待機中 (v4)</div>
 
 <div id="manual-panel">
   <input type="text" id="addr-input" placeholder="住所を入力">
@@ -144,7 +144,7 @@ function manualSearch() {
 
 async function searchAddress(query) {
   document.getElementById('dest-name').textContent = '検索中: ' + query;
-  const gsiUrl = 'https://gsi.go.jp';
+  const gsiUrl = 'https://' + 'msearch.gsi.go.jp/address-search/AddressSearch?q=';
   
   // 1. まず国土地理院APIを試す
   try {
@@ -165,8 +165,8 @@ async function searchAddress(query) {
 
   // 2. ダメならOpenStreetMap (Nominatim) で検索
   try {
-    const osmUrl = 'https://openstreetmap.org' + encodeURIComponent(query);
-    const res = await fetch(osmUrl);
+    const osmUrl = 'https://' + 'nominatim.openstreetmap.org/search?format=json&q=';
+    const res = await fetch(osmUrl + encodeURIComponent(query));
     const data = await res.json();
     if (data && data.length > 0) {
       targetLat = parseFloat(data[0].lat);
@@ -177,7 +177,7 @@ async function searchAddress(query) {
     }
     document.getElementById('dest-name').textContent = '見つかりません: ' + query;
   } catch (e) {
-    document.getElementById('dest-name').textContent = '通信エラー(全滅): ' + e.message;
+    document.getElementById('dest-name').textContent = '通信エラー: ' + e.message;
   }
 }
 
