@@ -114,9 +114,19 @@ let smoothHeading = 0;
 let gpsHeading = null;
 let speedKmh = 0;
 
+// MacroDroidの余計な画面データを自動で削る関数
+function cleanQuery(raw) {
+  if (!raw) return '';
+  // 1. '[' や改行より後ろの画面IDデータをカット
+  let cleaned = raw.split(/[\[\n\r]/)[0].trim();
+  // 2. 郵便番号をカット
+  cleaned = cleaned.replace(/^〒\d{3}-\d{4}\s*/, '');
+  return cleaned;
+}
+
 // URLパラメータ取得
 const params = new URLSearchParams(location.search);
-const initDest = params.get('dest');
+const initDest = cleanQuery(params.get('dest'));
 if (initDest) {
   document.getElementById('addr-input').value = initDest;
   searchAddress(initDest);
@@ -134,16 +144,24 @@ function togglePanel() {
 }
 
 function manualSearch() {
-  const val = document.getElementById('addr-input').value.trim();
+  const val = cleanQuery(document.getElementById('addr-input').value);
   if (val) { searchAddress(val); togglePanel(); }
 }
 
-// 国土地理院APIで住所→緯度経度
+// 国土地理院APIで住所→緯度経度（正しいURLに修正＋スペース後ろの建物名対策）
 async function searchAddress(query) {
   document.getElementById('dest-name').textContent = '検索中: ' + query;
   try {
-    const res = await fetch('https://gsi.go.jp' + encodeURIComponent(query));
-    const data = await res.json();
+    let res = await fetch('https://gsi.go.jp' + encodeURIComponent(query));
+    let data = await res.json();
+
+    // 建物名付きで見つからない場合、スペースより前の住所だけで再検索
+    if ((!data || data.length === 0) && query.includes(' ')) {
+      const addrOnly = query.split(/\s+/)[0];
+      res = await fetch('https://gsi.go.jp' + encodeURIComponent(addrOnly));
+      data = await res.json();
+    }
+
     if (data && data.length > 0) {
       targetLon = data[0].geometry.coordinates[0];
       targetLat = data[0].geometry.coordinates[1];
@@ -181,7 +199,6 @@ function handleOrientation(e) {
     heading = 360 - e.alpha;
   }
   if (heading !== null) {
-    // 角度のスムージング（360度跨ぎ考慮）
     let diff = ((heading - smoothHeading + 540) % 360) - 180;
     smoothHeading = (smoothHeading + diff * 0.25 + 360) % 360;
     updateDisplay();
